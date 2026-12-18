@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Explicação didática de Micro Language Models e comparação com SLMs e LLMs para interpretar comandos simples.">
+  <title>manga.js — MLM, SLM e LLM</title>
+  <style>
+    :root { color-scheme: dark; --bg:#10131b; --panel:#191e29; --inner:#121722; --line:#30394b; --text:#e8eaf0; --muted:#a4adbf; --blue:#a7b3ff; --green:#88ddb0; --gold:#f0c276; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:16px/1.7 system-ui,sans-serif; }
+    main { width:min(1000px,92%); margin:44px auto 70px; }
+    header { margin-bottom:30px; }
+    .eyebrow { color:var(--blue); font-size:11px; letter-spacing:2px; text-transform:uppercase; }
+    h1 { font-size:clamp(2.3rem,6vw,4rem); line-height:1.05; letter-spacing:-.04em; margin:12px 0; }
+    h1 span { color:#8797ff; }
+    header p,.muted { color:var(--muted); }
+    section { padding:clamp(20px,4vw,30px); background:var(--panel); border:1px solid var(--line); border-radius:14px; margin:19px 0; }
+    h2 { margin:0 0 12px; font-size:1.5rem; }
+    h3 { margin:0 0 8px; color:var(--blue); font-size:1.05rem; }
+    p { margin:8px 0 14px; }
+    .lead { max-width:76ch; font-size:1.13rem; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; margin:15px 0; }
+    .card { padding:17px; background:var(--inner); border:1px solid var(--line); border-radius:10px; }
+    .card p:last-child { margin-bottom:0; }
+    .callout { padding:14px 17px; border-left:3px solid var(--gold); border-radius:0 8px 8px 0; background:#211e19; }
+    .callout.good { border-color:var(--green); background:#17231e; }
+    table { width:100%; border-collapse:collapse; margin:16px 0; }
+    th,td { text-align:left; vertical-align:top; padding:12px; border-bottom:1px solid var(--line); }
+    th { color:var(--blue); }
+    code,pre { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
+    pre { overflow:auto; padding:16px; border:1px solid var(--line); border-radius:9px; background:#0c111a; color:#d3ddf2; font-size:.9rem; line-height:1.55; }
+    a { color:var(--blue); }
+    li { margin:7px 0; }
+    footer { color:#828ca0; text-align:center; font-size:.85rem; padding:20px; }
+    .small { font-size:.9rem; }
+    @media(max-width:600px) { main { margin-top:25px; } table { font-size:.87rem; } th,td { padding:8px 6px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <span class="eyebrow">Conceito didático · manga.js</span>
+      <h1><span>MLM</span>, SLM e LLM</h1>
+      <p class="lead">O manga.js propõe explorar micromodelos locais que entendem um conjunto delimitado de comandos. Esta página explica como esse conceito se relaciona com modelos pequenos e grandes, sem confundir tamanho, arquitetura e objetivo de treino.</p>
+    </header>
+
+    <section aria-labelledby="mlm">
+      <h2 id="mlm">O que queremos dizer com MLM</h2>
+      <p>Neste projeto, <strong>MLM</strong> significa <em>Micro Language Model</em>: um modelo de linguagem muito pequeno, construído ou ajustado para uma tarefa estreita, como mapear frases para intenções e campos de comandos. O termo descreve uma proposta prática de escopo e uso, não uma arquitetura neural específica.</p>
+      <div class="callout"><strong>Nota sobre a sigla:</strong> “MLM” já é muito usado para <em>Masked Language Modeling</em>, um objetivo de treino em que o modelo prevê tokens escondidos, como no BERT. Por isso, neste projeto, escrevemos o significado por extenso na primeira ocorrência e chamamos o objetivo do BERT de “treino com tokens mascarados” para reduzir ambiguidades. O artigo BERT define explicitamente “masked LM (MLM)”. <a href="https://arxiv.org/abs/1810.04805">Devlin et al., BERT</a>.</div>
+      <p>Um Micro Language Model para comandos pode ser um classificador simples, uma pequena rede neural, um Transformer minúsculo ou uma combinação de regras e modelo. O que o torna “micro” aqui é a tarefa delimitada, o conjunto reduzido de intenções e a possibilidade de estudar e executar o sistema com recursos modestos — não um número universal de parâmetros.</p>
+    </section>
+
+    <section aria-labelledby="termos">
+      <h2 id="termos">Três rótulos, três dimensões relacionadas</h2>
+      <div class="grid">
+        <article class="card"><h3>MLM · Micro Language Model</h3><p>Convenção deste projeto para um modelo minúsculo e especializado. Prioriza um contrato de tarefa explícito, execução acessível e possibilidade de inspeção.</p></article>
+        <article class="card"><h3>SLM · Small Language Model</h3><p>Termo corrente para modelos de linguagem menores e mais eficientes do que LLMs de referência. Podem ser modelos gerais compactos ou modelos especializados; “pequeno” depende do hardware e do contexto.</p></article>
+        <article class="card"><h3>LLM · Large Language Model</h3><p>Modelo de linguagem de grande escala, normalmente treinado para cobrir muitas tarefas e padrões linguísticos. Pode ser reutilizado por prompt ou adaptação, mas exige mais memória, computação e dados.</p></article>
+      </div>
+      <p>MLM/SLM/LLM são rótulos de escala e propósito, não uma sequência obrigatória de arquiteturas. Transformer é uma arquitetura; autoregressivo e mascarado descrevem objetivos ou modos de previsão. Um Transformer pode ser pequeno ou grande, e nem todo micromodelo precisa ser Transformer.</p>
+      <p class="small muted">Não existe um corte universal de parâmetros que separe SLM de LLM. Pesquisas recentes descrevem a definição de SLM como variável e dependente do contexto. Veja a <a href="https://arxiv.org/abs/2411.03350">survey de Wang et al.</a> e a visão prática da <a href="https://azure.microsoft.com/en-us/resources/cloud-computing-dictionary/what-are-small-language-models/">Microsoft Azure sobre SLMs</a>.</p>
+    </section>
+
+    <section aria-labelledby="comparacao">
+      <h2 id="comparacao">Comparação prática</h2>
+      <table>
+        <thead><tr><th>Dimensão</th><th>MLM do manga.js</th><th>SLM</th><th>LLM</th></tr></thead>
+        <tbody>
+          <tr><th>Escopo</th><td>Uma tarefa definida, por exemplo interpretar comandos de uma aplicação.</td><td>De uma tarefa especializada a várias tarefas, conforme os dados e o modelo.</td><td>Amplo conjunto de tarefas linguísticas, geralmente com maior flexibilidade.</td></tr>
+          <tr><th>Dados</th><td>Exemplos pequenos e cuidadosamente rotulados podem bastar para um domínio fechado; cobertura limitada.</td><td>Em geral, mais dados e treino do que um micromodelo de tarefa.</td><td>Normalmente grandes corpora e pipelines de treino de alto custo.</td></tr>
+          <tr><th>Execução</th><td>Meta: pequeno, local e fácil de reproduzir; pode ser rápido em CPU.</td><td>Frequentemente cabe em dispositivos ou servidores menores que os usados para LLMs, dependendo do tamanho e quantização.</td><td>Costuma requerer memória e computação maiores, embora versões compactadas e serviços hospedados mudem o custo prático.</td></tr>
+          <tr><th>Saída típica</th><td>Intenção e campos estruturados, ou recusa/esclarecimento.</td><td>Classificação, extração, respostas ou geração limitada.</td><td>Texto livre, respostas e tarefas variadas; maior flexibilidade também exige mais validação.</td></tr>
+          <tr><th>Vantagem</th><td>Controle do domínio, transparência didática e baixo custo operacional potencial.</td><td>Equilíbrio entre capacidade e eficiência para necessidades específicas.</td><td>Versatilidade e melhor cobertura de casos variados.</td></tr>
+          <tr><th>Limite principal</th><td>Não generaliza além do que dados, regras e desenho da tarefa sustentam.</td><td>Capacidade e qualidade podem cair em tarefas que exigem conhecimento amplo ou raciocínio longo.</td><td>Custo, latência, dependência de infraestrutura e respostas plausíveis porém incorretas.</td></tr>
+        </tbody>
+      </table>
+      <p class="small muted">As comparações são tendências, não garantias: tamanho do modelo, quantização, hardware, dados, arquitetura e avaliação mudam o resultado. O rótulo “pequeno” não determina sozinho a qualidade nem o custo.</p>
+    </section>
+
+    <section aria-labelledby="comando">
+      <h2 id="comando">Como um MLM pode interpretar comandos</h2>
+      <p>Em comandos simples, a meta não precisa ser gerar texto aberto. O modelo pode converter a frase em um objeto com forma definida:</p>
+      <pre><code>Entrada: "mostre minhas tarefas para amanhã"
+
+Saída prevista:
+{
+  "intent": "listar_tarefas",
+  "filtro_data": "amanha"
+}</code></pre>
+      <p>A aplicação valida a intenção, normaliza a data, verifica se os campos necessários existem e só então decide se a ação é permitida. Se a frase for ambígua ou fora do vocabulário de tarefas, o sistema pode pedir esclarecimento ou recusar.</p>
+      <ol>
+        <li><strong>Definir domínio:</strong> listar ações válidas e campos permitidos.</li>
+        <li><strong>Preparar exemplos:</strong> cobrir paráfrases, entradas incompletas e casos fora do escopo.</li>
+        <li><strong>Treinar e avaliar:</strong> medir intenção e extração de campos em exemplos não usados no treino.</li>
+        <li><strong>Validar a saída:</strong> tratar a previsão como hipótese, não como ordem executável.</li>
+        <li><strong>Executar com limites:</strong> deixar ações e permissões sob controle do programa, não do texto gerado.</li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="manga">
+      <h2 id="manga">Onde o manga.js está hoje</h2>
+      <p>O classificador original demonstra uma ambiguidade lexical com embeddings definidos manualmente. A página de plugin torna atenção e máscara causal observáveis. A página alternativa de caracteres treina um decoder minúsculo para prever o próximo caractere. Cada uma ensina componentes diferentes; nenhuma já implementa o fluxo completo de interpretar comandos em linguagem natural.</p>
+      <div class="callout good"><strong>Direção recomendada:</strong> evoluir o manga.js como oficina e documentação executável. Incluir micromodelos para tarefas fechadas — por exemplo classificar intenção e extrair parâmetros — e documentar dados, esquema de saída, métricas, erros e validação para que humanos e agentes possam criar suas próprias variantes.</div>
+    </section>
+
+    <section aria-labelledby="referencias">
+      <h2 id="referencias">Referências e termos</h2>
+      <ul>
+        <li><a href="https://arxiv.org/abs/1810.04805">BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding</a> — usa MLM para o objetivo de prever tokens mascarados.</li>
+        <li><a href="https://arxiv.org/abs/2411.03350">A Comprehensive Survey of Small Language Models in the Era of Large Language Models</a> — discute a variedade de definições e dimensões dos SLMs.</li>
+        <li><a href="https://azure.microsoft.com/en-us/resources/cloud-computing-dictionary/what-are-small-language-models/">Microsoft Azure: What Are Small Language Models?</a> — visão aplicada de modelos menores, especialização e custo computacional.</li>
+      </ul>
+      <p class="small muted">“Micro Language Model” é usado nesta página como definição de trabalho do manga.js. Não pressupõe que a comunidade tenha adotado MLM como categoria padronizada para modelos minúsculos.</p>
+    </section>
+
+    <footer>manga.js · conceitos para desenvolver micromodelos de comandos em linguagem natural</footer>
+  </main>
+</body>
+</html>

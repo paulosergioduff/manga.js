@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>manga.js — Laboratório Transformer</title>
+  <link rel="stylesheet" href="style.css">
+
+  <!-- ============================================================
+       JavaScript separado por responsabilidade
+
+       1. js/model.js     → Modelo: embeddings, atenção,
+                            feed forward e classificação.
+       2. js/training.js  → Treinamento: dados e ajuste dos pesos.
+       3. js/ui.js        → Interface: renderização e eventos.
+       4. js/main.js      → Inicialização: treina o modelo e
+                            inicia a interface.
+
+       A ordem importa: cada arquivo depende do anterior.
+       ============================================================ -->
+  <script src="js/model.js" defer></script>
+  <script src="js/training.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/main.js" defer></script>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <span class="eyebrow">LABORATÓRIO DE INTELIGÊNCIA ARTIFICIAL</span>
+      <h1>manga<span>.js</span></h1>
+      <p>Como um Transformer interpreta uma palavra ambígua?</p>
+    </header>
+
+    <section class="experiment">
+      <label for="sentence">Digite uma frase contendo a palavra manga</label>
+      <input
+        id="sentence"
+        type="text"
+        placeholder="Ex.: A manga da camisa está rasgada."
+        autocomplete="off"
+      >
+
+      <p class="hint">Qual é o significado de manga nesta frase?</p>
+
+      <div class="suggestions">
+        <button data-answer="fruit">Fruta</button>
+        <button data-answer="sleeve">Parte da camisa</button>
+      </div>
+
+      <div id="feedback" aria-live="polite"></div>
+
+      <div class="results">
+        <h2>Resultado do Transformer</h2>
+
+        <div class="result-item">
+          <div class="result-label">
+            <span>Fruta</span>
+            <strong id="fruit-value">0%</strong>
+          </div>
+          <div class="progress">
+            <div id="fruit-bar" class="bar fruit"></div>
+          </div>
+        </div>
+
+        <div class="result-item">
+          <div class="result-label">
+            <span>Parte da camisa</span>
+            <strong id="sleeve-value">0%</strong>
+          </div>
+          <div class="progress">
+            <div id="sleeve-bar" class="bar sleeve"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="laboratory">
+      <h2>Dentro do Transformer</h2>
+      <p class="section-description">
+        Acompanhe os cálculos realizados pelo JavaScript.
+      </p>
+
+      <div class="stage">
+        <h3>01. Tokenização</h3>
+        <p>Palavras identificadas na entrada:</p>
+        <div id="tokens" class="token-list">Aguardando entrada...</div>
+      </div>
+
+      <div class="stage">
+        <h3>02. Embeddings</h3>
+        <p>Vetores associados aos tokens reconhecidos.</p>
+        <div id="embeddings" class="technical-output"></div>
+      </div>
+
+      <div class="stage">
+        <h3>03. Positional Encoding</h3>
+        <p>Informação da posição de cada token na sequência.</p>
+        <div id="positions" class="technical-output"></div>
+      </div>
+
+      <div class="stage">
+        <h3>04. Self-Attention</h3>
+        <p>
+          Matrizes Query, Key e Value e cálculo dos pesos
+          de atenção entre as palavras.
+        </p>
+        <div id="attention" class="technical-output"></div>
+      </div>
+
+      <div class="stage">
+        <h3>05. Feed Forward</h3>
+        <p>Transformação não linear das representações.</p>
+        <div id="feedforward" class="technical-output"></div>
+      </div>
+
+      <div class="stage">
+        <h3>06. Classificação</h3>
+        <p>Representação contextual e probabilidades finais.</p>
+        <div id="classification" class="technical-output"></div>
+      </div>
+    </section>
+
+    <footer>
+      manga.js · Transformer didático executado localmente
+      <span class="files">model.js · training.js · ui.js · main.js</span>
+    </footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>manga.js — Laboratório Transformer com Plugins</title>
+  <link rel="stylesheet" href="style.css">
+  <!--
+    Página alternativa: mantém o experimento original e carrega o plugin
+    didático antes da interface. A ordem dos scripts é intencional.
+  -->
+  <script src="js/model.js" defer></script>
+  <script src="js/training.js" defer></script>
+  <script src="plugins/transformer-components.plugin.js" defer></script>
+  <script src="js/ui.js" defer></script>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <span class="eyebrow">LABORATÓRIO DE INTELIGÊNCIA ARTIFICIAL · PLUGINS ATIVOS</span>
+      <h1>manga<span>.js</span></h1>
+      <p>Explore atenção multi-head, máscara causal, dropout e blocos Transformer.</p>
+    </header>
+
+    <section class="experiment">
+      <label for="sentence">Digite uma frase contendo a palavra manga</label>
+      <input id="sentence" type="text" placeholder="Ex.: A manga da camisa está rasgada." autocomplete="off">
+      <p class="hint">Qual é o significado de manga nesta frase?</p>
+      <div class="suggestions">
+        <button data-answer="fruit">Fruta</button>
+        <button data-answer="sleeve">Parte da camisa</button>
+      </div>
+      <div id="feedback" aria-live="polite"></div>
+
+      <div class="results">
+        <h2>Classificador original</h2>
+        <div class="result-item">
+          <div class="result-label"><span>Fruta</span><strong id="fruit-value">0%</strong></div>
+          <div class="progress"><div id="fruit-bar" class="bar fruit"></div></div>
+        </div>
+        <div class="result-item">
+          <div class="result-label"><span>Parte da camisa</span><strong id="sleeve-value">0%</strong></div>
+          <div class="progress"><div id="sleeve-bar" class="bar sleeve"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="laboratory">
+      <h2>Controles do plugin</h2>
+      <p class="section-description">Os resultados abaixo são calculados pelo plugin para a frase atual.</p>
+      <div class="stage">
+        <label for="head-count">Cabeças de atenção</label>
+        <select id="head-count" style="padding:10px;background:#101521;color:white;border:1px solid #414b61;border-radius:7px">
+          <option value="1">1 cabeça</option>
+          <option value="2" selected>2 cabeças</option>
+          <option value="4">4 cabeças</option>
+          <option value="8">8 cabeças</option>
+        </select>
+        <label for="dropout-rate" style="margin-top:14px">Dropout demonstrativo: <span id="dropout-value">0.10</span></label>
+        <input id="dropout-rate" type="range" min="0" max="0.5" step="0.05" value="0.1">
+        <p>O dropout fica ligado nesta demonstração e usa uma semente fixa para produzir resultados repetíveis.</p>
+      </div>
+
+      <div class="stage">
+        <h3>Atenção multi-head</h3>
+        <p>Cada cabeça processa uma fatia diferente das dimensões. O dropout é aplicado aos pesos durante esta demonstração.</p>
+        <div id="plugin-multihead" class="technical-output"></div>
+      </div>
+      <div class="stage">
+        <h3>Encoder</h3>
+        <p>Consulta toda a sequência, combina as cabeças, aplica conexão residual, normalização e feed forward.</p>
+        <div id="plugin-encoder" class="technical-output"></div>
+      </div>
+      <div class="stage">
+        <h3>Decoder com máscara causal</h3>
+        <p>Cada posição só pode consultar a si mesma e os tokens anteriores.</p>
+        <div id="plugin-decoder" class="technical-output"></div>
+      </div>
+    </section>
+
+    <section class="laboratory">
+      <h2>Etapas do modelo original</h2>
+      <div class="stage"><h3>Tokenização</h3><div id="tokens" class="token-list">Aguardando entrada...</div></div>
+      <div class="stage"><h3>Embeddings</h3><div id="embeddings" class="technical-output"></div></div>
+      <div class="stage"><h3>Positional Encoding</h3><div id="positions" class="technical-output"></div></div>
+      <div class="stage"><h3>Self-Attention original</h3><div id="attention" class="technical-output"></div></div>
+      <div class="stage"><h3>Feed Forward original</h3><div id="feedforward" class="technical-output"></div></div>
+      <div class="stage"><h3>Classificação</h3><div id="classification" class="technical-output"></div></div>
+    </section>
+
+    <footer>
+      manga.js · Página alternativa com plugin carregado e ativo
+      <span class="files">js/model.js · plugins/transformer-components.plugin.js · js/ui.js</span>
+    </footer>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      MangaTraining.train();
+      MangaUI.start();
+
+      const $ = id => document.getElementById(id);
+      const sentence = $("sentence");
+      const headCount = $("head-count");
+      const dropoutRate = $("dropout-rate");
+      const format = vector => "[" + vector.map(value => value.toFixed(3)).join(", ") + "]";
+
+      function renderPlugins() {
+        const text = sentence.value.trim();
+        const tokens = MangaModel.tokenize(text);
+        if (!text || !tokens.length) return;
+
+        const positioned = MangaModel.addPosition(MangaModel.embed(tokens));
+        const heads = Number(headCount.value);
+        const rate = Number(dropoutRate.value);
+        const common = { heads, dropoutRate: rate, training: true, seed: 42 };
+        const multi = MangaTransformerPlugins.multiHeadAttention(positioned, common);
+        const encoder = MangaTransformerPlugins.encoderBlock(positioned, common);
+        const decoder = MangaTransformerPlugins.decoderBlock(positioned, common);
+
+        $("plugin-multihead").textContent =
+          "Cabeças: " + heads + " · dimensão por cabeça: " + (MangaModel.DIM / heads) +
+          " · dropout: " + rate.toFixed(2) + "\n\nPesos por cabeça (linhas = token consultante; colunas = token consultado):\n" +
+          multi.attentionWeights.map((matrix, head) =>
+            "Cabeça " + (head + 1) + ":\n" + matrix.map(format).join("\n")
+          ).join("\n\n") + "\n\nSaída combinada:\n" +
+          multi.output.map((vector, i) => tokens[i] + ": " + format(vector)).join("\n");
+
+        $("plugin-encoder").textContent = encoder.output
+          .map((vector, i) => tokens[i] + ": " + format(vector)).join("\n");
+
+        $("plugin-decoder").textContent =
+          "Máscara causal (true = posição permitida):\n" +
+          MangaTransformerPlugins.causalMask(tokens.length)
+            .map(row => row.map(allowed => allowed ? "1" : "0").join(" ")).join("\n") +
+          "\n\nPesos por cabeça após a máscara:\n" +
+          decoder.attentionWeights.map((matrix, head) =>
+            "Cabeça " + (head + 1) + ":\n" + matrix.map(format).join("\n")
+          ).join("\n\n") + "\n\nSaída do decoder:\n" +
+          decoder.output.map((vector, i) => tokens[i] + ": " + format(vector)).join("\n");
+      }
+
+      sentence.addEventListener("input", renderPlugins);
+      headCount.addEventListener("change", renderPlugins);
+      dropoutRate.addEventListener("input", function () {
+        $("dropout-value").textContent = Number(dropoutRate.value).toFixed(2);
+        renderPlugins();
+      });
+      sentence.value = "A manga da camisa está rasgada.";
+      sentence.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  </script>
+</body>
+</html>

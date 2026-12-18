@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Análise do potencial e dos limites de micromodelos locais para interpretar comandos simples em linguagem natural.">
+  <title>manga.js — Micromodelos para comandos em linguagem natural</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #10131b;
+      --panel: #191e29;
+      --panel-alt: #121722;
+      --line: #30394b;
+      --ink: #e8eaf0;
+      --muted: #a4adbf;
+      --accent: #a7b3ff;
+      --green: #88ddb0;
+      --gold: #f0c276;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.7 system-ui, sans-serif; }
+    main { width: min(1000px, 92%); margin: 46px auto 70px; }
+    header { margin-bottom: 32px; }
+    .eyebrow { color: var(--accent); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; }
+    h1 { font-size: clamp(2.2rem, 6vw, 3.8rem); line-height: 1.08; letter-spacing: -0.04em; margin: 12px 0; }
+    h1 span { color: #8797ff; }
+    header p, .muted, .section-intro { color: var(--muted); }
+    h2 { font-size: 1.55rem; margin: 0 0 12px; }
+    h3 { color: var(--accent); font-size: 1.05rem; margin: 0 0 8px; }
+    p { margin: 8px 0 14px; }
+    section { padding: clamp(20px, 4vw, 30px); border: 1px solid var(--line); background: var(--panel); border-radius: 14px; margin: 20px 0; }
+    .lead { font-size: 1.12rem; max-width: 76ch; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-top: 16px; }
+    .card { padding: 18px; border: 1px solid var(--line); background: var(--panel-alt); border-radius: 10px; }
+    .card p:last-child { margin-bottom: 0; }
+    .tag { display: inline-block; font-size: .75rem; border: 1px solid #485675; color: var(--accent); border-radius: 999px; padding: 2px 9px; margin-bottom: 9px; }
+    .callout { border-left: 3px solid var(--gold); padding: 12px 16px; background: #211e19; border-radius: 0 8px 8px 0; }
+    .good { border-left-color: var(--green); background: #17231e; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    pre { overflow-x: auto; padding: 17px; color: #d3ddf2; background: #0c111a; border: 1px solid var(--line); border-radius: 9px; font-size: .9rem; line-height: 1.55; }
+    .flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 20px 0; }
+    .step { position: relative; padding: 15px; border: 1px solid var(--line); background: var(--panel-alt); border-radius: 9px; }
+    .step strong { display: block; color: var(--green); margin-bottom: 4px; }
+    ul, ol { padding-left: 1.35rem; }
+    li { margin: 7px 0; }
+    table { width: 100%; border-collapse: collapse; margin: 14px 0; }
+    th, td { padding: 11px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); }
+    .small { font-size: .9rem; }
+    footer { color: #828ca0; text-align: center; padding: 20px; font-size: .85rem; }
+    a { color: var(--accent); }
+    @media (max-width: 600px) { main { margin-top: 26px; } table { font-size: .88rem; } th, td { padding: 8px 6px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <span class="eyebrow">Visão do projeto · documentação para pessoas e agentes</span>
+      <h1>manga<span>.js</span> como oficina de micromodelos</h1>
+      <p class="lead">Um micromodelo não precisa conversar sobre qualquer assunto. Ele pode aprender a reconhecer um conjunto pequeno de comandos e convertê-los em dados claros para um programa executar.</p>
+    </header>
+
+    <section aria-labelledby="ideia">
+      <h2 id="ideia">A ideia em termos concretos</h2>
+      <p>O objetivo mais útil para o manga.js é servir como documentação executável: mostrar, em código pequeno e local, como transformar uma frase cotidiana em uma intenção e seus parâmetros. Humanos e agentes de IA podem usar os exemplos como base para construir micromodelos próprios, voltados a tarefas simples e bem delimitadas.</p>
+      <div class="callout good"><strong>Exemplo:</strong> “Abra o relatório de vendas de ontem” pode virar uma saída estruturada como <code>{ intent: "abrir_relatorio", tipo: "vendas", data: "ontem" }</code>. O micromodelo interpreta; uma camada de aplicação valida os campos e decide o que fazer.</div>
+      <p class="small muted">A separação é importante: entender um comando não deve, por si só, executar uma ação com efeitos externos.</p>
+    </section>
+
+    <section aria-labelledby="realidade">
+      <h2 id="realidade">O que é realista</h2>
+      <div class="grid">
+        <article class="card"><span class="tag">Bom escopo</span><h3>Vocabulário e tarefas limitados</h3><p>Um modelo pequeno pode resolver comandos de um domínio conhecido: controlar uma interface, consultar uma lista, organizar arquivos de exemplo ou operar um dispositivo com ações bem definidas.</p></article>
+        <article class="card"><span class="tag">Bom escopo</span><h3>Saída previsível</h3><p>Em vez de gerar uma resposta longa, o modelo escolhe uma intenção e extrai poucos campos. Isso facilita validar resultados e explicar erros.</p></article>
+        <article class="card"><span class="tag">Exige dados</span><h3>Variações de linguagem</h3><p>“Abra”, “mostre” e “quero ver” podem expressar a mesma intenção. Cobrir essas variações requer exemplos representativos e uma avaliação fora dos exemplos de treino.</p></article>
+        <article class="card"><span class="tag">Não é promessa</span><h3>Compreensão geral</h3><p>Um micromodelo treinado em poucos exemplos não entende livremente qualquer frase, mantém uma conversa ampla ou lida com instruções imprevistas como um grande modelo de linguagem.</p></article>
+      </div>
+    </section>
+
+    <section aria-labelledby="fluxo">
+      <h2 id="fluxo">Um fluxo de comando seguro e ensinável</h2>
+      <p class="section-intro">O Transformer é uma peça de um sistema de comandos. A aplicação ao redor dá significado operacional à previsão.</p>
+      <div class="flow" aria-label="Etapas do processamento do comando">
+        <div class="step"><strong>1 · Entrada</strong>Frase do usuário</div>
+        <div class="step"><strong>2 · Interpretação</strong>Intenção e campos</div>
+        <div class="step"><strong>3 · Validação</strong>Formato, valores e confiança</div>
+        <div class="step"><strong>4 · Confirmação</strong>Quando houver ambiguidade ou impacto</div>
+        <div class="step"><strong>5 · Ação</strong>Executor restrito às operações permitidas</div>
+        <div class="step"><strong>6 · Retorno</strong>Resultado ou pedido de esclarecimento</div>
+      </div>
+      <pre><code>Entrada: "lembre-me de ligar para ana às três"
+
+Interpretação:
+{
+  "intent": "criar_lembrete",
+  "acao": "ligar",
+  "pessoa": "ana",
+  "hora": "15:00"
+}
+
+Validação: intenção conhecida? hora válida? pessoa identificada?
+Execução: somente depois das regras da aplicação.</code></pre>
+      <p>Se a intenção não for conhecida ou um campo essencial estiver ausente, o comportamento correto é recusar a previsão ou pedir esclarecimento. Forçar uma ação para toda entrada torna o sistema menos confiável.</p>
+    </section>
+
+    <section aria-labelledby="modelos">
+      <h2 id="modelos">O potencial dos micromodelos</h2>
+      <div class="grid">
+        <article class="card"><h3>Execução local</h3><p>Modelos pequenos podem funcionar sem enviar cada comando a um serviço remoto. Isso favorece protótipos offline e dá controle sobre onde os dados são processados.</p></article>
+        <article class="card"><h3>Comportamento delimitado</h3><p>Um conjunto fechado de intenções pode ser mais fácil de testar e restringir do que geração aberta, desde que a validação e a execução também respeitem esses limites.</p></article>
+        <article class="card"><h3>Especialização</h3><p>Um modelo pequeno pode ser útil em uma interface ou domínio específico quando as intenções, campos e exemplos forem escolhidos para aquela tarefa.</p></article>
+        <article class="card"><h3>Aprendizado acessível</h3><p>Uma implementação pequena torna observáveis tokenização, embeddings, atenção, loss, previsões e erros. Essa transparência é um recurso pedagógico, não uma garantia de qualidade.</p></article>
+      </div>
+    </section>
+
+    <section aria-labelledby="limites">
+      <h2 id="limites">Limitações que a documentação deve deixar explícitas</h2>
+      <ul>
+        <li><strong>Dados pequenos não cobrem a linguagem.</strong> Frases de treino podem ser memorizadas sem que o modelo generalize para paráfrases ou erros de digitação.</li>
+        <li><strong>Confiança não é garantia.</strong> Uma probabilidade alta do classificador não prova que a interpretação está correta; limites de aceitação precisam ser medidos com exemplos separados.</li>
+        <li><strong>Campos exigem tratamento próprio.</strong> Datas, nomes, quantidades e referências podem precisar de regras, normalização ou componentes especializados além da classificação de intenção.</li>
+        <li><strong>O modelo atual é didático.</strong> A demonstração de “manga” classifica um sentido em frases curtas; a página alternativa treina um decoder minúsculo em caracteres. Nenhum deles já é um interpretador geral de comandos.</li>
+        <li><strong>Treino local tem limites práticos.</strong> Um navegador e um corpus curto são convenientes para estudo, mas não substituem dados bem preparados, avaliação e engenharia de uma aplicação real.</li>
+        <li><strong>Ações precisam de autorização e validação no programa.</strong> O modelo não deve receber poder irrestrito para executar comandos do sistema ou realizar operações externas.</li>
+      </ul>
+      <div class="callout"><strong>Regra de projeto:</strong> trate a saída do modelo como uma hipótese estruturada. Valide-a com código comum antes de qualquer ação.</div>
+    </section>
+
+    <section aria-labelledby="didatica">
+      <h2 id="didatica">Como o manga.js pode documentar para humanos e agentes</h2>
+      <p>Uma boa documentação de micromodelos deve ensinar o contrato completo entre frase, previsão e aplicação, e não só a arquitetura neural. Para cada exemplo, registre:</p>
+      <div class="grid">
+        <article class="card"><h3>Contrato da tarefa</h3><p>Intenções possíveis, campos obrigatórios, formatos de saída e exemplos de entradas inválidas.</p></article>
+        <article class="card"><h3>Dados e rótulos</h3><p>Como os exemplos foram escolhidos, como paráfrases recebem rótulos consistentes e quais casos não fazem parte do domínio.</p></article>
+        <article class="card"><h3>Execução reproduzível</h3><p>Como iniciar treino e inferência, quais parâmetros são treináveis e quais componentes são apenas demonstrações fixas.</p></article>
+        <article class="card"><h3>Avaliação e falhas</h3><p>Exemplos não vistos no treino, erros conhecidos, métricas por intenção e regras para pedir esclarecimento ou recusar.</p></article>
+      </div>
+      <p>Para agentes de IA, instruções explícitas e formatos legíveis por máquina ajudam a criar extensões coerentes. Cada extensão deve declarar suas entradas, saídas, dependências, limitações e exemplos esperados, preservando uma versão mínima que continue fácil de estudar.</p>
+    </section>
+
+    <section aria-labelledby="caminho">
+      <h2 id="caminho">Caminho recomendado</h2>
+      <ol>
+        <li>Escolher uma tarefa pequena, como comandos para uma lista de afazeres, com poucas intenções.</li>
+        <li>Definir um esquema de saída estruturado e regras de validação antes de escolher o modelo.</li>
+        <li>Criar exemplos variados, incluindo paráfrases, entradas incompletas e comandos fora do escopo.</li>
+        <li>Comparar uma baseline simples (regras ou classificação linear) com um micromodelo neural. Usar o método mais simples que atenda à tarefa também ensina uma decisão importante.</li>
+        <li>Separar dados de avaliação, medir intenção e campos, e inspecionar falsos positivos e recusas.</li>
+        <li>Só então conectar a interpretação a um executor restrito e testar todo o fluxo, inclusive entradas ambíguas.</li>
+      </ol>
+      <p class="callout good"><strong>Potencial real:</strong> o manga.js pode se tornar uma oficina prática para projetar, treinar, avaliar e integrar pequenos interpretadores locais de comandos. Seu valor está em tornar o processo compreensível e reproduzível — não em competir com modelos gerais de grande porte.</p>
+    </section>
+
+    <footer>manga.js · visão e análise para micromodelos locais de comandos</footer>
+  </main>
+</body>
+</html>

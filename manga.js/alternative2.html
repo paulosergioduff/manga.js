@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>manga.js — Mini Transformer treinável</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    textarea, select { width: 100%; padding: 12px; border: 1px solid #414b61; border-radius: 8px; background: #101521; color: white; font: inherit; }
+    textarea { min-height: 85px; resize: vertical; }
+    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; align-items: end; }
+    .controls label { margin-bottom: 6px; }
+    .meter { color: #a7b3ff; font-family: monospace; }
+    .note { color: #9299ab; font-size: 13px; }
+    #generated { min-height: 72px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <span class="eyebrow">EXPERIMENTO LOCAL · MODELO DE CARACTERE</span>
+      <h1>manga<span>.js</span></h1>
+      <p>Um mini Transformer decoder-only com parâmetros treináveis e autodiferenciação em JavaScript.</p>
+    </header>
+
+    <section class="laboratory">
+      <h2>Treino local</h2>
+      <p>O modelo aprende a prever o próximo caractere em um corpus pequeno sobre manga. O treino acontece neste navegador.</p>
+      <div class="controls">
+        <div>
+          <label for="epochs">Épocas</label>
+          <select id="epochs"><option>1</option><option>2</option><option selected>4</option><option>8</option></select>
+        </div>
+        <button id="train">Treinar modelo</button>
+        <div class="meter" id="status" aria-live="polite">Inicializando…</div>
+      </div>
+      <p class="note">Arquitetura: embedding de caractere + posição, 1 bloco causal com 2 cabeças, residual + layer norm, feed forward e softmax de próximo caractere. Pesos iniciam aleatórios a cada recarga.</p>
+    </section>
+
+    <section class="experiment">
+      <label for="prompt">Texto inicial para continuar</label>
+      <textarea id="prompt">a manga</textarea>
+      <div class="controls" style="margin-top:12px">
+        <div><label for="temperature">Temperatura</label><input id="temperature" type="number" min="0.2" max="2" step="0.1" value="0.8"></div>
+        <button id="generate" disabled>Gerar continuação</button>
+      </div>
+      <div class="stage"><h3>Continuação gerada</h3><div id="generated" class="technical-output">Treine o modelo para habilitar a geração.</div></div>
+    </section>
+
+    <section class="laboratory">
+      <h2>O que o modelo está aprendendo</h2>
+      <div class="stage"><h3>Corpus de treino</h3><div id="corpus" class="technical-output"></div></div>
+      <div class="stage"><h3>Última atenção causal</h3><p>Linhas são posições consultantes; colunas são posições consultadas. Zeros à direita mostram posições futuras bloqueadas.</p><div id="attention" class="technical-output">Gere texto para inspecionar a atenção.</div></div>
+      <div class="stage"><h3>Limites deste experimento</h3><p>É uma implementação pequena para estudo: corpus curto, contexto limitado, um bloco e execução em CPU. A qualidade das continuações será baixa e o modelo não representa um sistema de linguagem de uso geral.</p></div>
+    </section>
+    <footer>alternative2.html · Transformer didático treinado localmente</footer>
+  </main>
+
+  <script>
+  "use strict";
+  (() => {
+    // Autodiferenciação escalar: cada nó guarda as derivadas locais
+    // necessárias para propagar o gradiente na ordem inversa.
+    class V {
+      constructor(data, parents) { this.data = data; this.grad = 0; this.parents = parents || []; }
+      add(b) { b = asV(b); return new V(this.data + b.data, [[this, 1], [b, 1]]); }
+      mul(b) { b = asV(b); return new V(this.data * b.data, [[this, b.data], [b, this.data]]); }
+      tanh() { const y = Math.tanh(this.data); return new V(y, [[this, 1 - y * y]]); }
+      exp() { const y = Math.exp(this.data); return new V(y, [[this, y]]); }
+      log() { return new V(Math.log(this.data), [[this, 1 / this.data]]); }
+      sqrt() { const y = Math.sqrt(this.data); return new V(y, [[this, 0.5 / y]]); }
+      reciprocal() { const y = 1 / this.data; return new V(y, [[this, -y * y]]); }
+      backward() {
+        const order = [], seen = new Set();
+        const visit = node => { if (seen.has(node)) return; seen.add(node); for (const [p] of node.parents) visit(p); order.push(node); };
+        visit(this); this.grad = 1;
+        for (let i = order.length - 1; i >= 0; i--) {
+          const node = order[i];
+          for (const [parent, local] of node.parents) parent.grad += node.grad * local;
+        }
+      }
+    }
+    const asV = x => x instanceof V ? x : new V(x);
+    const add = (a, b) => asV(a).add(b);
+    const mul = (a, b) => asV(a).mul(b);
+    let seed = 937;
+    const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const randn = scale => (rand() * 2 - 1) * scale;
+    const dot = (a, b) => a.reduce((sum, x, i) => sum.add(x.mul(b[i])), new V(0));
+
+    const corpus = [
+      "a manga é uma fruta doce e amarela.",
+      "a manga madura caiu da árvore no pomar.",
+      "comi manga fresca depois do almoço.",
+      "o suco de manga tem sabor delicioso.",
+      "a manga da camisa está rasgada.",
+      "o tecido da manga é azul e macio.",
+      "costurei a manga comprida da camisa.",
+      "o braço está dentro da manga do uniforme.",
+      "a fruta manga nasce na mangueira.",
+      "a costura da manga soltou perto do punho."
+    ].join(" ");
+    const chars = Array.from(new Set(corpus));
+    const charToId = new Map(chars.map((ch, i) => [ch, i]));
+    const idToChar = chars;
+    const Vocab = chars.length, D = 4, HEADS = 2, HD = D / HEADS, FF = 8, MAX = 12;
+    const parameters = [];
+    function param(value) { const p = new V(value); parameters.push(p); return p; }
+    function matrix(rows, cols, scale) { return Array.from({length: rows}, () => Array.from({length: cols}, () => param(randn(scale)))); }
+    const embedding = matrix(Vocab, D, 0.18);
+    const position = Array.from({length: MAX}, (_, pos) => Array.from({length: D}, (_, d) =>
+      param(d % 2 === 0 ? Math.sin(pos / Math.pow(10000, d / D)) : Math.cos(pos / Math.pow(10000, (d - 1) / D)))
+    ));
+    const WQ = matrix(D, D, 0.35), WK = matrix(D, D, 0.35), WV = matrix(D, D, 0.35), WO = matrix(D, D, 0.35);
+    const gamma1 = Array.from({length: D}, () => param(1)), beta1 = Array.from({length: D}, () => param(0));
+    const W1 = matrix(FF, D, 0.3), b1 = Array.from({length: FF}, () => param(0));
+    const W2 = matrix(D, FF, 0.3), b2 = Array.from({length: D}, () => param(0));
+    const gamma2 = Array.from({length: D}, () => param(1)), beta2 = Array.from({length: D}, () => param(0));
+    const Wout = matrix(Vocab, D, 0.25), bout = Array.from({length: Vocab}, () => param(0));
+
+    function linear(x, weights, bias) {
+      return weights.map((row, i) => dot(row, x).add(bias ? bias[i] : 0));
+    }
+    // Layer normalization calculada dentro do grafo de gradientes.
+    function norm(x, gamma, beta) {
+      const mean = x.reduce((s, v) => s.add(v), new V(0)).mul(1 / x.length);
+      const centered = x.map(v => v.add(mean.mul(-1)));
+      const variance = centered.reduce((s, v) => s.add(v.mul(v)), new V(0)).mul(1 / x.length);
+      const invStd = variance.add(1e-5).sqrt().reciprocal();
+      return centered.map((v, i) => v.mul(invStd).mul(gamma[i]).add(beta[i]));
+    }
+    // Reciprocal is expressed as exp(-log(sum)) to keep the graph differentiable.
+    function probs(logits, temperature) {
+      const scaled = logits.map(x => x.mul(1 / temperature));
+      const max = Math.max(...scaled.map(x => x.data));
+      const exps = scaled.map(x => x.add(-max).exp());
+      const sum = exps.reduce((s, x) => s.add(x), new V(0));
+      const inv = sum.reciprocal();
+      return exps.map(x => x.mul(inv));
+    }
+    function forward(ids, capture) {
+      const x = ids.map((id, i) => embedding[id].map((e, d) => e.add(position[i][d])));
+      const q = x.map(row => linear(row, WQ));
+      const k = x.map(row => linear(row, WK));
+      const v = x.map(row => linear(row, WV));
+      const allWeights = Array.from({length: HEADS}, () => []);
+      const contexts = x.map((_, qi) => {
+        const merged = [];
+        for (let h = 0; h < HEADS; h++) {
+          const start = h * HD;
+          const score = k.map((key, ki) => {
+            if (ki > qi) return null;
+            let s = new V(0);
+            for (let d = start; d < start + HD; d++) s = s.add(q[qi][d].mul(key[d]));
+            return s.mul(1 / Math.sqrt(HD));
+          });
+          const valid = score.filter(Boolean);
+          const max = Math.max(...valid.map(z => z.data));
+          const exps = valid.map(z => z.add(-max).exp());
+          const denom = exps.reduce((s, z) => s.add(z), new V(0));
+          const inv = denom.reciprocal();
+          const weights = score.map((z, ki) => z ? exps[ki].mul(inv) : new V(0));
+          allWeights[h].push(weights.map(z => z.data));
+          for (let d = 0; d < HD; d++) {
+            let value = new V(0);
+            weights.forEach((weight, ki) => { value = value.add(weight.mul(v[ki][start + d])); });
+            merged.push(value);
+          }
+        }
+        const attended = linear(merged, WO);
+        return norm(attended.map((z, d) => z.add(x[qi][d])), gamma1, beta1);
+      });
+      const hidden = contexts.map(row => {
+        const h = linear(row, W1, b1).map(z => z.tanh());
+        const projected = linear(h, W2, b2);
+        return norm(projected.map((z, d) => z.add(row[d])), gamma2, beta2);
+      });
+      const logits = hidden.map(row => linear(row, Wout, bout));
+      return { logits, attention: allWeights };
+    }
+    // Adam optimizer state for all trainable scalar parameters.
+    const adamM = parameters.map(() => 0), adamV = parameters.map(() => 0);
+    let step = 0, trained = false, busy = false;
+    const $ = id => document.getElementById(id);
+    $("corpus").textContent = corpus;
+    const ids = Array.from(corpus, ch => charToId.get(ch));
+    const windows = [];
+    for (let start = 0; start < ids.length - 1; start += 5) {
+      const input = ids.slice(start, Math.min(start + MAX, ids.length - 1));
+      const target = ids.slice(start + 1, start + 1 + input.length);
+      if (input.length) windows.push({input, target});
+    }
+    function trainWindow(sample) {
+      const result = forward(sample.input);
+      let loss = new V(0);
+      result.logits.forEach((logits, i) => {
+        const max = Math.max(...logits.map(z => z.data));
+        const exps = logits.map(z => z.add(-max).exp());
+        const logSum = exps.reduce((s, z) => s.add(z), new V(0)).log().add(max);
+        loss = loss.add(logSum.add(logits[sample.target[i]].mul(-1)));
+      });
+      loss = loss.mul(1 / sample.input.length);
+      loss.backward();
+      step++;
+      const lr = 0.012, beta1 = 0.9, beta2 = 0.999, eps = 1e-8;
+      for (let i = 0; i < parameters.length; i++) {
+        const p = parameters[i];
+        const g = Math.max(-1, Math.min(1, p.grad));
+        adamM[i] = beta1 * adamM[i] + (1 - beta1) * g;
+        adamV[i] = beta2 * adamV[i] + (1 - beta2) * g * g;
+        const mhat = adamM[i] / (1 - Math.pow(beta1, step));
+        const vhat = adamV[i] / (1 - Math.pow(beta2, step));
+        p.data -= lr * mhat / (Math.sqrt(vhat) + eps);
+        p.grad = 0;
+      }
+      return loss.data;
+    }
+    function encode(text) {
+      const normalized = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      return Array.from(normalized).filter(ch => charToId.has(ch)).map(ch => charToId.get(ch));
+    }
+    function generate() {
+      if (!trained) return;
+      let context = encode($("prompt").value);
+      if (!context.length) context = [charToId.get("a")];
+      context = context.slice(-MAX);
+      const original = context.slice();
+      const temperature = Math.max(0.2, Math.min(2, Number($("temperature").value) || 0.8));
+      let generated = "";
+      for (let n = 0; n < 100; n++) {
+        const out = forward(context.slice(-MAX), true);
+        const distribution = probs(out.logits[out.logits.length - 1], temperature).map(x => x.data);
+        let r = rand(), chosen = distribution.length - 1;
+        for (let i = 0; i < distribution.length; i++) { r -= distribution[i]; if (r <= 0) { chosen = i; break; } }
+        generated += idToChar[chosen];
+        context.push(chosen);
+        if (context.length > MAX) context.shift();
+        const weights = out.attention[0];
+        $("attention").textContent = "Cabeça 1 — pesos da última posição consultante:\n" +
+          weights.map((row, i) => "posição " + i + ": " + row.map(x => x.toFixed(3)).join(" ")).join("\n") +
+          "\n\nPosições futuras recebem peso zero pela máscara causal.";
+      }
+      $("generated").textContent = $("prompt").value + generated;
+    }
+    $("generate").addEventListener("click", generate);
+    $("train").addEventListener("click", () => {
+      if (busy) return;
+      busy = true;
+      $("train").disabled = true;
+      $("generate").disabled = true;
+      const epochs = Number($("epochs").value);
+      let epoch = 0;
+      const runEpoch = () => {
+        let total = 0;
+        // Embaralhamento determinístico diferente a cada época.
+        const order = windows.map((_, i) => i);
+        for (let i = order.length - 1; i > 0; i--) {
+          const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]];
+        }
+        for (const i of order) total += trainWindow(windows[i]);
+        epoch++;
+        $("status").textContent = "Época " + epoch + "/" + epochs + " · loss " + (total / windows.length).toFixed(3);
+        if (epoch < epochs) setTimeout(runEpoch, 0);
+        else {
+          busy = false; trained = true;
+          $("train").disabled = false; $("generate").disabled = false;
+          $("status").textContent += " · treino concluído";
+          generate();
+        }
+      };
+      runEpoch();
+    });
+    $("status").textContent = "Pronto · " + Vocab + " caracteres · " + parameters.length + " parâmetros";
+  })();
+  </script>
+</body>
+</html>
